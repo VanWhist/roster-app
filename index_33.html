@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
+<title>toto教室 名簿閲覧アプリ</title>
+<style>
+  :root {
+    --bg: #f4f5f7;
+    --card-bg: #ffffff;
+    --border: #e0e2e6;
+    --text: #1c1f24;
+    --sub: #6b7280;
+    --accent: #2563eb;
+    --ok: #16a34a;
+    --ok-bg: #ecfdf3;
+    --shadow: 0 1px 2px rgba(0,0,0,0.06), 0 1px 1px rgba(0,0,0,0.04);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", "Segoe UI", Roboto, sans-serif;
+  }
+  header {
+    position: sticky; top: 0; z-index: 10;
+    background: #111827;
+    color: #fff;
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 24px;
+  }
+  .back-btn {
+    background: rgba(255,255,255,0.12);
+    border: none;
+    color: #fff;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .back-btn:active { background: rgba(255,255,255,0.24); }
+  header h1 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .refresh-btn {
+    border: none;
+    background: rgba(255,255,255,0.12);
+    border-radius: 7px;
+    padding: 7px 11px;
+    font-size: 12px;
+    color: #fff;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .refresh-btn:active { background: rgba(255,255,255,0.24); }
+  main {
+    padding: 14px 12px 40px;
+    max-width: 640px;
+    margin: 0 auto;
+  }
+  .status {
+    text-align: center;
+    color: var(--sub);
+    font-size: 14px;
+    padding: 30px 10px;
+  }
+  .status.error { color: #dc2626; }
+
+  /* --- venue cards (home) --- */
+  .venue-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px 18px;
+    margin-bottom: 12px;
+    box-shadow: var(--shadow);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+  }
+  .venue-card:active { background: #f9fafb; }
+  .venue-card.complete {
+    background: var(--ok-bg);
+    border-color: #86efac;
+  }
+  .venue-card.complete:active { background: #dcfce7; }
+  .venue-name {
+    font-size: 19px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .venue-check {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--ok);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .venue-sub {
+    margin-top: 4px;
+    font-size: 12px;
+    color: var(--sub);
+  }
+  .venue-card.complete .venue-sub {
+    color: #15803d;
+    font-weight: 600;
+  }
+  .venue-arrow {
+    font-size: 20px;
+    color: #c7ccd4;
+  }
+  .count-pill {
+    background: #eef2ff;
+    color: #3730a3;
+    border-radius: 20px;
+    padding: 2px 9px;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .count-pill.complete {
+    background: var(--ok);
+    color: #fff;
+  }
+
+  /* --- date list --- */
+  .date-row {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-bottom: 9px;
+    box-shadow: var(--shadow);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+  }
+  .date-row:active { background: #f9fafb; }
+  .date-label {
+    font-size: 17px;
+    font-weight: 700;
+  }
+  .date-count {
+    font-size: 12px;
+    color: var(--sub);
+    margin-top: 2px;
+  }
+
+  /* --- participant cards --- */
+  .meta-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    color: var(--sub);
+    font-size: 12px;
+    margin: 0 4px 12px;
+  }
+  .card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+    box-shadow: var(--shadow);
+  }
+  .card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .name {
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.4;
+  }
+  .dates {
+    margin-top: 3px;
+    font-size: 13px;
+    color: var(--sub);
+  }
+  .dates .badge {
+    display: inline-block;
+    background: #eef2ff;
+    color: #3730a3;
+    border-radius: 5px;
+    padding: 1px 7px;
+    margin: 2px 3px 0 0;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .dates .badge.current {
+    background: #111827;
+    color: #fff;
+  }
+  .toggles {
+    display: flex;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+  .consent-toggle, .attendance-toggle {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    flex-shrink: 0;
+  }
+  .consent-toggle input {
+    width: 26px;
+    height: 26px;
+    accent-color: var(--ok);
+  }
+  .attendance-toggle input {
+    width: 26px;
+    height: 26px;
+    accent-color: var(--accent);
+  }
+  .consent-label, .attendance-label {
+    font-size: 10px;
+    color: var(--sub);
+    white-space: nowrap;
+  }
+  .contact-row {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px dashed var(--border);
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .contact-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    text-decoration: none;
+    background: #f3f4f6;
+    color: var(--text);
+    border-radius: 8px;
+    padding: 7px 11px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .contact-btn.tel { background: var(--ok-bg); color: #15803d; }
+  .contact-btn.mail { background: #eff6ff; color: #1d4ed8; }
+  .contact-btn .icon { font-size: 15px; }
+  .contact-sub {
+    font-size: 11px;
+    color: var(--sub);
+    display: block;
+    margin-top: 1px;
+  }
+  .contact-empty {
+    font-size: 12px;
+    color: var(--sub);
+    padding: 6px 0 0;
+  }
+  .saving-pill {
+    position: fixed;
+    bottom: 16px; left: 50%;
+    transform: translateX(-50%);
+    background: #111827;
+    color: #fff;
+    font-size: 13px;
+    padding: 8px 16px;
+    border-radius: 20px;
+    opacity: 0;
+    transition: opacity 0.2s;
+    pointer-events: none;
+  }
+  .saving-pill.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<header>
+  <button class="back-btn" id="backBtn" style="display:none;">‹</button>
+  <h1 id="headerTitle">toto教室 名簿閲覧アプリ</h1>
+  <button class="refresh-btn" id="refreshBtn">更新</button>
+</header>
+
+<main>
+  <div id="content"></div>
+</main>
+
+<div class="saving-pill" id="savingPill">保存しました</div>
+
+<script>
+  // 会場ごとのWebアプリURL（Execute as Me / Access Anyone でデプロイ済み）
+  const VENUES = [
+    { key: 'teine', label: '手稲', url: 'https://script.google.com/macros/s/AKfycbykZRPScWHuBOOBWDDqRd-ZxL7OboHzIiGlXM8EsGIumwNply5pUtROYLjsJjzsJDgR/exec' },
+    { key: 'sanosaka', label: 'さのさか', url: 'https://script.google.com/macros/s/AKfycbwvt6YpQI1kKgNtRYvnK2YYe2Dr4uzWm6Us5x21TsgHoJR6EFvZzn_ZbEPAgZU2YUeu/exec' },
+    { key: 'miyagi', label: '宮城', url: 'https://script.google.com/macros/s/AKfycbziPA-Xw6AEVLJ0hznk59aeYdgYiIsQ_pW9-Ghse9c5_9cLx9kdDAvqriINRhdQybG8/exec' }
+  ];
+
+  // ナビゲーション状態: 'venues' -> 'dates' -> 'participants'
+  const state = { view: 'venues', venueKey: null, date: null };
+  const cache = {}; // key -> { venueName, updatedAt, participants } | 'loading' | 'error'
+
+  const contentEl = document.getElementById('content');
+  const headerTitleEl = document.getElementById('headerTitle');
+  const backBtn = document.getElementById('backBtn');
+  const refreshBtn = document.getElementById('refreshBtn');
+  const savingPill = document.getElementById('savingPill');
+
+  function escapeHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function venueLabel(key) {
+    const v = VENUES.find(function (v) { return v.key === key; });
+    return v ? v.label : '';
+  }
+
+  function sortedUniqueDates(participants) {
+    const set = {};
+    participants.forEach(function (p) {
+      (p.dates || []).forEach(function (d) { set[d] = true; });
+    });
+    return Object.keys(set).sort();
+  }
+
+  function goTo(view, venueKey, date) {
+    state.view = view;
+    state.venueKey = venueKey !== undefined ? venueKey : state.venueKey;
+    state.date = date !== undefined ? date : state.date;
+    render();
+  }
+
+  backBtn.addEventListener('click', function () {
+    if (state.view === 'participants') {
+      goTo('dates', state.venueKey, null);
+    } else if (state.view === 'dates') {
+      goTo('venues', null, null);
+    }
+  });
+
+  refreshBtn.addEventListener('click', function () {
+    if (state.view === 'venues') {
+      VENUES.forEach(function (v) { loadVenue(v.key); });
+    } else if (state.venueKey) {
+      loadVenue(state.venueKey);
+    }
+  });
+
+  function render() {
+    if (state.view === 'venues') {
+      backBtn.style.display = 'none';
+      headerTitleEl.textContent = 'toto教室 名簿閲覧アプリ';
+      renderVenues();
+    } else if (state.view === 'dates') {
+      backBtn.style.display = '';
+      headerTitleEl.textContent = venueLabel(state.venueKey);
+      renderDates();
+    } else if (state.view === 'participants') {
+      backBtn.style.display = '';
+      headerTitleEl.textContent = venueLabel(state.venueKey) + ' ' + state.date;
+      renderParticipants();
+    }
+  }
+
+  function renderVenues() {
+    contentEl.innerHTML = VENUES.map(function (v) {
+      const data = cache[v.key];
+      let sub = '読み込み中...';
+      let isComplete = false;
+      if (data === 'error') {
+        sub = 'データ取得エラー';
+      } else if (data && data !== 'loading') {
+        const total = data.participants.length;
+        const collected = data.participants.filter(function (p) { return p.consentCollected; }).length;
+        isComplete = total > 0 && collected === total;
+        sub = (isComplete ? '同意書 全員回収済み' : total + '名 確定　同意書 ' + collected + '/' + total);
+      }
+      const checkBadge = isComplete ? '<span class="venue-check">✓</span>' : '';
+      return '<div class="venue-card' + (isComplete ? ' complete' : '') + '" data-key="' + v.key + '">' +
+        '<div>' +
+          '<div class="venue-name">' + escapeHtml(v.label) + checkBadge + '</div>' +
+          '<div class="venue-sub">' + escapeHtml(sub) + '</div>' +
+        '</div>' +
+        '<div class="venue-arrow">›</div>' +
+      '</div>';
+    }).join('');
+
+    contentEl.querySelectorAll('.venue-card').forEach(function (el) {
+      el.addEventListener('click', function () {
+        const key = el.getAttribute('data-key');
+        goTo('dates', key, null);
+        if (!cache[key] || cache[key] === 'error') loadVenue(key);
+      });
+    });
+  }
+
+  function renderDates() {
+    const data = cache[state.venueKey];
+
+    if (!data || data === 'loading') {
+      contentEl.innerHTML = '<div class="status">読み込み中です…</div>';
+      return;
+    }
+    if (data === 'error') {
+      contentEl.innerHTML = '<div class="status error">データを取得できませんでした。上の「更新」をタップしてください。</div>';
+      return;
+    }
+
+    const dates = sortedUniqueDates(data.participants);
+    if (dates.length === 0) {
+      contentEl.innerHTML = '<div class="status">確定参加者がまだいません。</div>';
+      return;
+    }
+
+    contentEl.innerHTML = dates.map(function (d) {
+      const count = data.participants.filter(function (p) { return (p.dates || []).indexOf(d) !== -1; }).length;
+      return '<div class="date-row" data-date="' + escapeHtml(d) + '">' +
+        '<div>' +
+          '<div class="date-label">' + escapeHtml(d) + '</div>' +
+          '<div class="date-count">' + count + '名 参加</div>' +
+        '</div>' +
+        '<div class="venue-arrow">›</div>' +
+      '</div>';
+    }).join('');
+
+    contentEl.querySelectorAll('.date-row').forEach(function (el) {
+      el.addEventListener('click', function () {
+        goTo('participants', state.venueKey, el.getAttribute('data-date'));
+      });
+    });
+  }
+
+  function renderParticipants() {
+    const data = cache[state.venueKey];
+
+    if (!data || data === 'loading') {
+      contentEl.innerHTML = '<div class="status">読み込み中です…</div>';
+      return;
+    }
+    if (data === 'error') {
+      contentEl.innerHTML = '<div class="status error">データを取得できませんでした。上の「更新」をタップしてください。</div>';
+      return;
+    }
+
+    const list = data.participants.filter(function (p) {
+      return (p.dates || []).indexOf(state.date) !== -1;
+    });
+
+    const collectedCount = list.filter(function (p) { return p.consentCollected; }).length;
+    const attendedCount = list.filter(function (p) { return p.attendanceByDate && p.attendanceByDate[state.date]; }).length;
+    const metaHtml = '<div class="meta-row"><span>更新: ' + escapeHtml(data.updatedAt) + '</span>' +
+      '<span><span class="count-pill">同意書 ' + collectedCount + ' / ' + list.length + '</span> ' +
+      '<span class="count-pill">参加 ' + attendedCount + ' / ' + list.length + '</span></span></div>';
+
+    if (list.length === 0) {
+      contentEl.innerHTML = metaHtml + '<div class="status">この日の参加者はいません。</div>';
+      return;
+    }
+
+    contentEl.innerHTML = metaHtml + list.map(function (p) {
+      const dateBadges = (p.dates || []).map(function (d) {
+        return '<span class="badge' + (d === state.date ? ' current' : '') + '">' + escapeHtml(d) + '</span>';
+      }).join('');
+
+      let contactHtml = '';
+      const hasPhone = p.emergencyContactPhone && String(p.emergencyContactPhone).trim() !== '';
+      const hasMail = p.guardianEmail && String(p.guardianEmail).trim() !== '';
+      if (hasPhone || hasMail) {
+        contactHtml = '<div class="contact-row">';
+        if (hasPhone) {
+          const telHref = String(p.emergencyContactPhone).replace(/[^0-9+]/g, '');
+          contactHtml += '<a class="contact-btn tel" href="tel:' + escapeHtml(telHref) + '">' +
+            '<span class="icon">📞</span><span>' + escapeHtml(p.emergencyContactName || '緊急連絡先') +
+            '<span class="contact-sub">' + escapeHtml(p.emergencyContactPhone) + '</span></span></a>';
+        }
+        if (hasMail) {
+          contactHtml += '<a class="contact-btn mail" href="mailto:' + encodeURIComponent(p.guardianEmail) + '">' +
+            '<span class="icon">✉️</span><span>メール<span class="contact-sub">' + escapeHtml(p.guardianEmail) + '</span></span></a>';
+        }
+        contactHtml += '</div>';
+      } else {
+        contactHtml = '<div class="contact-empty">緊急連絡先の登録がありません</div>';
+      }
+
+      const consentId = 'chk_consent_' + p.sourceRow + '_' + encodeURIComponent(p.name);
+      const attendId = 'chk_attend_' + p.sourceRow + '_' + encodeURIComponent(p.name);
+      const attended = !!(p.attendanceByDate && p.attendanceByDate[state.date]);
+
+      return '<div class="card">' +
+        '<div class="card-top">' +
+          '<div>' +
+            '<div class="name">' + escapeHtml(p.name) + '</div>' +
+            '<div class="dates">' + (dateBadges || '参加日程なし') + '</div>' +
+          '</div>' +
+          '<div class="toggles">' +
+            '<label class="attendance-toggle" for="' + attendId + '">' +
+              '<input type="checkbox" class="attendance-checkbox" id="' + attendId + '" ' + (attended ? 'checked' : '') +
+                ' data-source-row="' + p.sourceRow + '" data-name="' + escapeHtml(p.name) + '" data-date="' + escapeHtml(state.date) + '">' +
+              '<span class="attendance-label">参加</span>' +
+            '</label>' +
+            '<label class="consent-toggle" for="' + consentId + '">' +
+              '<input type="checkbox" class="consent-checkbox" id="' + consentId + '" ' + (p.consentCollected ? 'checked' : '') +
+                ' data-source-row="' + p.sourceRow + '" data-name="' + escapeHtml(p.name) + '">' +
+              '<span class="consent-label">同意書</span>' +
+            '</label>' +
+          '</div>' +
+        '</div>' +
+        contactHtml +
+      '</div>';
+    }).join('');
+
+    contentEl.querySelectorAll('.consent-checkbox').forEach(function (cb) {
+      cb.addEventListener('change', onConsentToggle);
+    });
+    contentEl.querySelectorAll('.attendance-checkbox').forEach(function (cb) {
+      cb.addEventListener('change', onAttendanceToggle);
+    });
+  }
+
+  function onConsentToggle(e) {
+    const cb = e.target;
+    const sourceRow = cb.getAttribute('data-source-row');
+    const name = cb.getAttribute('data-name');
+    const checked = cb.checked;
+    const venue = VENUES.find(function (v) { return v.key === state.venueKey; });
+
+    cb.disabled = true;
+    fetch(venue.url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ kind: 'consent', sourceRow: sourceRow, name: name, value: checked })
+    }).then(function (res) {
+      if (!res.ok) throw new Error('failed');
+      return res.json();
+    }).then(function () {
+      const data = cache[state.venueKey];
+      if (data && data.participants) {
+        const p = data.participants.find(function (pp) {
+          return String(pp.sourceRow) === String(sourceRow) && pp.name === name;
+        });
+        if (p) p.consentCollected = checked;
+      }
+      render();
+      showSaved();
+    }).catch(function () {
+      cb.checked = !checked;
+      cb.disabled = false;
+      alert('保存に失敗しました。通信状況を確認して、もう一度お試しください。');
+    });
+  }
+
+  function onAttendanceToggle(e) {
+    const cb = e.target;
+    const sourceRow = cb.getAttribute('data-source-row');
+    const name = cb.getAttribute('data-name');
+    const date = cb.getAttribute('data-date');
+    const checked = cb.checked;
+    const venue = VENUES.find(function (v) { return v.key === state.venueKey; });
+
+    cb.disabled = true;
+    fetch(venue.url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ kind: 'attendance', sourceRow: sourceRow, name: name, date: date, value: checked })
+    }).then(function (res) {
+      if (!res.ok) throw new Error('failed');
+      return res.json();
+    }).then(function () {
+      const data = cache[state.venueKey];
+      if (data && data.participants) {
+        const p = data.participants.find(function (pp) {
+          return String(pp.sourceRow) === String(sourceRow) && pp.name === name;
+        });
+        if (p) {
+          if (!p.attendanceByDate) p.attendanceByDate = {};
+          p.attendanceByDate[date] = checked;
+        }
+      }
+      render();
+      showSaved();
+    }).catch(function () {
+      cb.checked = !checked;
+      cb.disabled = false;
+      alert('保存に失敗しました。通信状況を確認して、もう一度お試しください。');
+    });
+  }
+
+  function showSaved() {
+    savingPill.classList.add('show');
+    setTimeout(function () { savingPill.classList.remove('show'); }, 1200);
+  }
+
+  function loadVenue(key) {
+    const venue = VENUES.find(function (v) { return v.key === key; });
+    cache[key] = 'loading';
+    if (state.venueKey === key || state.view === 'venues') render();
+    fetch(venue.url)
+      .then(function (res) {
+        if (!res.ok) throw new Error('http ' + res.status);
+        return res.json();
+      })
+      .then(function (data) {
+        cache[key] = data;
+        render();
+      })
+      .catch(function () {
+        cache[key] = 'error';
+        render();
+      });
+  }
+
+  render();
+  VENUES.forEach(function (v) { loadVenue(v.key); });
+</script>
+</body>
+</html>
