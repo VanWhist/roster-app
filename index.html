@@ -424,7 +424,7 @@
   }
 
   /**
-   * 日付行に出す「26/30名 参加」「33/30名 参加（3名兄弟）」などの文言を組み立てる。
+   * 日付行に出す「26/30名 参加」「33/30名 参加（兄弟1名・特例2名）」などの文言を組み立てる。
    *
    * 定員（capacityByDate）を返さない会場は、従来どおり分母なしの「26名 参加」にフォールバックする。
    * ※現時点で定員を返すのはさのさか会場のみ。手稲・宮城は従来表示のまま。
@@ -447,58 +447,83 @@
     const reason = judgeOverCapacityReason(onDate, capacity);
     return {
       text: count + '/' + capacity + '名 参加（' + reason.label + '）',
-      cls: reason.sibling ? 'over-sibling' : 'over-error'
+      cls: reason.explained ? 'over-sibling' : 'over-error'
     };
   }
 
   /**
-   * 定員を超えている日について、その超過が「兄弟同時申込みによる想定内のもの」か
-   * 「想定外（エラー）」かを判定する。
+   * 定員を超えている日について、その超過の内訳を組み立てる。
    *
    * 判定方法: 申込み単位（sourceRow＝フォーム回答1行＝1申込み）でグループ化し、
    * 受付順（sourceRowの昇順）に人数を積み上げてバックエンドの上限ルールを再現する。
-   * ルールは「受付時点でその日にまだ空きが1枠以上あった申込みに限り、兄弟は分断せず
-   * 全員確定してよい」。したがって、
-   *   ・満席になった後にさらに確定が増えている → ルール上あり得ない = エラー
-   *   ・最後に定員を跨いだ申込みが2人以上（兄弟）だった → 想定内の超過 = 「N名兄弟」
-   *   ・跨いだ申込みが1人だけ → ルール上あり得ない = エラー
+   * 超過が発生しうるのは次の2通りで、どちらも運用上の想定内。
+   *   ・兄弟同時申込み: 受付時点でまだ空きが1枠以上あった申込みは、兄弟を分断せず
+   *     全員確定する。このため定員を1〜数名超えることがある → 「兄弟N名」
+   *   ・D指定特例: 特例名簿（Config.gs の SIBLING_D_LEVEL_PRIORITY_NAMES）に載る
+   *     選手は、満席後でも確定してよい。バックエンドが participant.priorityException
+   *     で返す → 「特例N名」
+   * どちらでも説明できない超過だけを「エラー」（赤）とする。
    *
    * ※注意: シートを手作業で編集した（行を削除した、sourceRowを持たない参加者を
    *   追加した など）場合はこの再現が成立せず、実際には正常でも「エラー」と
    *   表示されることがある。
+   * ※特例名簿の実体はバックエンド（Config.gs）ただ1か所にあり、この公開アプリ側に
+   *   氏名を複製しない。ここでは priorityException フラグを参照するだけ。
    */
   function judgeOverCapacityReason(onDate, capacity) {
-    const sizeByRow = {};
+    const ERROR = { label: 'エラー', explained: false };
+    const groupByRow = {};
     const rows = [];
     for (let i = 0; i < onDate.length; i++) {
       const row = onDate[i].sourceRow;
       if (row === undefined || row === null || row === '') {
-        return { label: 'エラー', sibling: false };
+        return ERROR;
       }
       const key = String(row);
-      if (!sizeByRow[key]) {
-        sizeByRow[key] = 0;
+      if (!groupByRow[key]) {
+        groupByRow[key] = { size: 0, priority: 0 };
         rows.push(Number(row));
       }
-      sizeByRow[key]++;
+      groupByRow[key].size++;
+      if (onDate[i].priorityException === true) {
+        groupByRow[key].priority++;
+      }
     }
     rows.sort(function (a, b) { return a - b; });
 
     let running = 0;
-    let crossingSize = 0;
+    let siblingOver = 0;
+    let exceptionOver = 0;
     for (let j = 0; j < rows.length; j++) {
-      if (running >= capacity) {
-        return { label: 'エラー', sibling: false };
+      const g = groupByRow[String(rows[j])];
+      const before = running;
+      running += g.size;
+      if (running <= capacity) {
+        continue;
       }
-      running += sizeByRow[String(rows[j])];
-      if (running > capacity && crossingSize === 0) {
-        crossingSize = sizeByRow[String(rows[j])];
+      // この申込みが定員を超えて確定させた人数。
+      const over = running - Math.max(before, capacity);
+      const allPriority = (g.priority === g.size);
+      if (before >= capacity) {
+        // すでに満席だったのに確定している → 特例名簿の選手なら想定内。
+        if (!allPriority) { return ERROR; }
+        exceptionOver += over;
+      } else if (g.size > 1) {
+        // 定員を跨いだ兄弟申込み。分断しないので想定内。
+        siblingOver += over;
+      } else if (allPriority) {
+        exceptionOver += over;
+      } else {
+        // 1人だけの申込みで定員を跨いだ → ルール上あり得ない。
+        return ERROR;
       }
     }
-    if (crossingSize > 1) {
-      return { label: crossingSize + '名兄弟', sibling: true };
-    }
-    return { label: 'エラー', sibling: false };
+
+    const parts = [];
+    if (siblingOver > 0) { parts.push('兄弟' + siblingOver + '名'); }
+    if (exceptionOver > 0) { parts.push('特例' + exceptionOver + '名'); }
+    if (parts.length === 0) { return ERROR; }
+    return { label: parts.join('・'), explained: true };
   }
 
   function renderDates() {
