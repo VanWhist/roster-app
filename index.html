@@ -316,6 +316,11 @@
 <div class="saving-pill" id="savingPill">保存しました</div>
 
 <script>
+  // このファイル自身のバージョン。index.html を更新したら必ずこの値も新しくすること。
+  // 末尾の checkForUpdate() が、サーバー上の index.html からこの値を読み取って
+  // 画面に残っている古いページを自動で読み直すために使う。
+  const APP_VERSION = '20260731c';
+
   // 会場ごとのWebアプリURL（Execute as Me / Access Anyone でデプロイ済み）
   const VENUES = [
     { key: 'teine', label: '手稲', url: 'https://script.google.com/macros/s/AKfycbykZRPScWHuBOOBWDDqRd-ZxL7OboHzIiGlXM8EsGIumwNply5pUtROYLjsJjzsJDgR/exec' },
@@ -368,6 +373,7 @@
   });
 
   refreshBtn.addEventListener('click', function () {
+    checkForUpdate();
     if (state.view === 'venues') {
       VENUES.forEach(function (v) { loadVenue(v.key); });
     } else if (state.venueKey) {
@@ -741,8 +747,38 @@
       });
   }
 
+  // ---- 自動アップデート確認 ----------------------------------------------
+  // タブを開きっぱなしにしていると、アプリを直しても端末には古い画面が残り続ける
+  // （「更新」ボタンは名簿データだけを取り直し、ページ本体は読み直さないため）。
+  // サーバー上の index.html から APP_VERSION を読み取り、食い違っていれば
+  // キャッシュを迂回できる URL に自動で読み直す。
+  let updateChecking = false;
+
+  function checkForUpdate() {
+    if (updateChecking) return;
+    updateChecking = true;
+    fetch(location.pathname + '?vcheck=' + new Date().getTime(), { cache: 'no-store' })
+      .then(function (res) { return res.ok ? res.text() : null; })
+      .then(function (text) {
+        if (!text) return;
+        const m = text.match(/APP_VERSION = '([^']+)'/);
+        if (m && m[1] && m[1] !== APP_VERSION) {
+          // 新しい版が出ている。バージョン名入りのURLで読み直す（同じ版で無限に
+          // 読み直すことはない：読み直した先では APP_VERSION が一致するため）。
+          location.replace(location.pathname + '?v=' + encodeURIComponent(m[1]));
+        }
+      })
+      .catch(function () { /* オフライン等。次の機会に再確認する */ })
+      .then(function () { updateChecking = false; });
+  }
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') checkForUpdate();
+  });
+
   render();
   VENUES.forEach(function (v) { loadVenue(v.key); });
+  checkForUpdate();
 </script>
 </body>
 </html>
