@@ -280,7 +280,30 @@
     display: block;
     margin-top: 1px;
   }
-  .contact-empty {
+  .hearing-block {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--border);
+    }
+    .hearing-item {
+      font-size: 12px;
+      color: var(--text);
+      margin-bottom: 5px;
+      line-height: 1.5;
+    }
+    .hearing-item:last-child { margin-bottom: 0; }
+    .hearing-label {
+      display: inline-block;
+      background: #fff7ed;
+      color: #c2410c;
+      border-radius: 5px;
+      padding: 1px 6px;
+      margin-right: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .contact-empty {
     font-size: 12px;
     color: var(--sub);
     padding: 6px 0 0;
@@ -319,7 +342,7 @@
   // このファイル自身のバージョン。index.html を更新したら必ずこの値も新しくすること。
   // 末尾の checkForUpdate() が、サーバー上の index.html からこの値を読み取って
   // 画面に残っている古いページを自動で読み直すために使う。
-  const APP_VERSION = '20260731c';
+  const APP_VERSION = '20260810a';
 
   // 会場ごとのWebアプリURL（Execute as Me / Access Anyone でデプロイ済み）
   const VENUES = [
@@ -408,7 +431,7 @@
         const total = data.participants.length;
         const collected = data.participants.filter(function (p) { return p.consentCollected; }).length;
         isComplete = total > 0 && collected === total;
-        sub = (isComplete ? '同意書 全員回収済み' : total + '名 確定　同意書 ' + collected + '/' + total);
+        sub = (isComplete ? '同意書 全員回収済み' : '実人数 ' + total + '名 確定　同意書 ' + collected + '/' + total);
       }
       const checkBadge = isComplete ? '<span class="venue-check">✓</span>' : '';
       return '<div class="venue-card' + (isComplete ? ' complete' : '') + '" data-key="' + v.key + '">' +
@@ -444,15 +467,15 @@
     const capacity = capacityMap ? capacityMap[d] : null;
 
     if (typeof capacity !== 'number' || capacity <= 0) {
-      return { text: count + '名 参加', cls: '' };
+      return { text: '当日 ' + count + '名 参加', cls: '' };
     }
     if (count <= capacity) {
-      return { text: count + '/' + capacity + '名 参加', cls: '' };
+      return { text: '当日 ' + count + '/' + capacity + '名 参加', cls: '' };
     }
 
     const reason = judgeOverCapacityReason(onDate, capacity);
     return {
-      text: count + '/' + capacity + '名 参加（' + reason.label + '）',
+      text: '当日 ' + count + '/' + capacity + '名 参加（' + reason.label + '）',
       cls: reason.explained ? 'over-sibling' : 'over-error'
     };
   }
@@ -620,6 +643,24 @@
         contactHtml = '<div class="contact-empty">緊急連絡先の登録がありません</div>';
       }
 
+      let hearingHtml = '';
+      const painArea = String(p.painArea || '').trim();
+      const pastInjury = String(p.pastInjury || '').trim();
+      const focusSkill = String(p.focusSkill || '').trim();
+      if (painArea || pastInjury || focusSkill) {
+        hearingHtml = '<div class="hearing-block">';
+        if (painArea) {
+          hearingHtml += '<div class="hearing-item"><span class="hearing-label">気になる部位</span>' + escapeHtml(painArea) + '</div>';
+        }
+        if (pastInjury) {
+          hearingHtml += '<div class="hearing-item"><span class="hearing-label">過去の大きな怪我</span>' + escapeHtml(pastInjury) + '</div>';
+        }
+        if (focusSkill) {
+          hearingHtml += '<div class="hearing-item"><span class="hearing-label">見てほしい技</span>' + escapeHtml(focusSkill) + '</div>';
+        }
+        hearingHtml += '</div>';
+      }
+
       const consentId = 'chk_consent_' + p.sourceRow + '_' + encodeURIComponent(p.name);
       const attendId = 'chk_attend_' + p.sourceRow + '_' + encodeURIComponent(p.name);
       const attended = !!(p.attendanceByDate && p.attendanceByDate[state.date]);
@@ -644,6 +685,7 @@
           '</div>' +
         '</div>' +
         contactHtml +
+        hearingHtml +
       '</div>';
     }).join('');
 
